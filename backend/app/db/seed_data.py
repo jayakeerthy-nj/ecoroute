@@ -1288,12 +1288,6 @@ def seed_database(db: Session) -> None:
     # 5. Seed Demonstration Users
     DEMO_USERS = [
         {
-            "email": "admin@ecoroute.in",
-            "full_name": "EcoRoute System Administrator",
-            "password": "Admin@EcoRoute2026",
-            "is_admin": True
-        },
-        {
             "email": "aarav.sharma@gmail.com",
             "full_name": "Aarav Sharma",
             "password": "AaravEco@2026",

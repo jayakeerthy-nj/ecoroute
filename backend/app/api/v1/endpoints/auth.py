@@ -70,7 +70,6 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
 
 
 DEMO_ACCOUNTS = {
-    "admin@ecoroute.in": ("Admin@EcoRoute2026", "EcoRoute System Administrator", True),
     "aarav.sharma@gmail.com": ("AaravEco@2026", "Aarav Sharma", False),
     "traveler@ecoroute.ai": ("Traveler@2026", "Demo Conscious Traveler", False)
 }

@@ -179,7 +179,7 @@ export const AuthModal: React.FC<Props> = ({
             </div>
           ) : (
             <div>
-              {/* Fast Demo Logins */}
+              {/* Fast Demo Login */}
               <div style={{
                 marginBottom: '24px',
                 padding: '16px',
@@ -188,28 +188,17 @@ export const AuthModal: React.FC<Props> = ({
                 border: '1px solid var(--border-hairline)'
               }}>
                 <span className="eyebrow" style={{ marginBottom: '8px' }}>
-                  Fast-Access Demo Accounts
+                  Fast-Access Demo Account
                 </span>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleFastLogin('admin@ecoroute.in', 'Admin@EcoRoute2026')}
-                    className="btn-secondary"
-                    style={{ height: '38px', fontSize: '0.82rem', padding: '0 8px' }}
-                    disabled={loading}
-                  >
-                    Admin Demo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFastLogin('aarav.sharma@gmail.com', 'AaravEco@2026')}
-                    className="btn-secondary"
-                    style={{ height: '38px', fontSize: '0.82rem', padding: '0 8px' }}
-                    disabled={loading}
-                  >
-                    Traveler Demo
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleFastLogin('aarav.sharma@gmail.com', 'AaravEco@2026')}
+                  className="btn-secondary"
+                  style={{ width: '100%', height: '38px', fontSize: '0.82rem', padding: '0 8px' }}
+                  disabled={loading}
+                >
+                  Traveler Demo
+                </button>
               </div>
 
               {/* Mode Toggle */}

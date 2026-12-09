@@ -197,7 +197,7 @@ export const LoginPage: React.FC<Props> = ({
             </div>
           ) : (
             <div>
-              {/* Fast 1-Click Demo Accounts */}
+              {/* Fast 1-Click Demo Account */}
               <div style={{
                 marginBottom: '24px',
                 padding: '16px 20px',
@@ -206,28 +206,17 @@ export const LoginPage: React.FC<Props> = ({
                 border: '1px solid var(--border-hairline)'
               }}>
                 <span className="eyebrow" style={{ marginBottom: '8px' }}>
-                  Instant Fast-Access Demo Logins
+                  Instant Fast-Access Demo Login
                 </span>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleFastLogin('admin@ecoroute.in', 'Admin@EcoRoute2026')}
-                    className="btn-secondary"
-                    style={{ height: '38px', fontSize: '0.82rem', padding: '0 10px' }}
-                    disabled={loading}
-                  >
-                    Admin Access Demo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFastLogin('aarav.sharma@gmail.com', 'AaravEco@2026')}
-                    className="btn-secondary"
-                    style={{ height: '38px', fontSize: '0.82rem', padding: '0 10px' }}
-                    disabled={loading}
-                  >
-                    Traveler Account Demo
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleFastLogin('aarav.sharma@gmail.com', 'AaravEco@2026')}
+                  className="btn-secondary"
+                  style={{ width: '100%', height: '38px', fontSize: '0.82rem', padding: '0 10px' }}
+                  disabled={loading}
+                >
+                  Traveler Account Demo
+                </button>
               </div>
 
               {/* Mode Toggle */}
