@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { DestinationSummary } from './types';
 import { api } from './lib/api';
 import { DestinationCard } from './components/destinations/DestinationCard';
@@ -257,6 +257,10 @@ export function App() {
   });
 
   const currentHub = originPlace;
+  const stableHubCoords = useMemo<[number, number]>(
+    () => [currentHub.lat, currentHub.lng],
+    [currentHub.lat, currentHub.lng]
+  );
   const quickHubOptions: PlaceOption[] = Object.values(DEPARTURE_HUBS).map((h) => ({
     name: h.name,
     subtitle: 'India Transit Hub',
@@ -1092,8 +1096,9 @@ export function App() {
                     onSelectDestination={(d) => setSelectedDestination(d)}
                     destName={selectedDestination?.name}
                     distanceKm={routeData.distanceKm}
+                    roadDurationMins={routeData.durationMins}
                     originName={currentHub.name}
-                    originCoords={[currentHub.lat, currentHub.lng]}
+                    originCoords={stableHubCoords}
                     routeCoords={routeData.routeCoords}
                     isRoadVerified={routeData.isRoadVerified}
                     activeRouteType={exploreRouteFilter}

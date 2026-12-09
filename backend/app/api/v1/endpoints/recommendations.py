@@ -130,7 +130,9 @@ def compare_eco_twin(
         origin_lat=req.origin_lat,
         origin_lng=req.origin_lng,
         baseline_mode=req.baseline_mode,
-        baseline_occupancy=req.baseline_occupancy
+        baseline_occupancy=req.baseline_occupancy,
+        verified_distance_km=req.verified_distance_km,
+        verified_duration_minutes=req.verified_duration_minutes
     )
     return comparison
 

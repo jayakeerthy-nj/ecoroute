@@ -3,7 +3,7 @@ import type { DestinationSummary, ItineraryTwinComparison } from '../../types';
 import { api } from '../../lib/api';
 import { Bookmark, CheckCircle2, ChevronDown, ChevronUp, Train, Car, Plane, Zap, IndianRupee, Leaf, Check, ArrowLeftRight, MapPin } from 'lucide-react';
 import { DestinationMap } from '../destinations/DestinationMap';
-import { computeMultiRoutes } from '../../lib/routeComparison';
+import { computeMultiRoutes, formatTransitDuration } from '../../lib/routeComparison';
 import { PlaceSearchInput, type PlaceOption } from '../ui/place-search-input';
 
 const ORIGIN_HUBS: Record<string, { name: string; lat: number; lng: number }> = {
@@ -46,32 +46,38 @@ export const EcoImpactTwin: React.FC<Props> = ({
   // Live Multi-Route Map State in Simulator
   const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
   const [roadDistanceKm, setRoadDistanceKm] = useState<number>(0);
+  const [roadDurationMins, setRoadDurationMins] = useState<number>(0);
   const [isRoadVerified, setIsRoadVerified] = useState<boolean>(false);
   const [activeRouteFilter, setActiveRouteFilter] = useState<'all' | 'fastest' | 'economical' | 'greenest'>('all');
 
   const matchedDbDest = selectedDestId !== null ? destinations.find(d => d.id === selectedDestId) || null : null;
-  const currentDest = customDest
-    ? {
-        id: -1,
-        name: customDest.name,
-        slug: customDest.name.toLowerCase().replace(/\s+/g, '-'),
-        state: 'India',
-        region: 'Custom Route',
-        latitude: customDest.lat,
-        longitude: customDest.lng,
-        short_description: customDest.name,
-        primary_category: 'Custom',
-        estimated_entry_cost_inr: null,
-        accessibility_features: '',
-        is_accessible: true,
-        is_closed: false,
-        closure_reason: null,
-        image_url: null,
-        image_attribution: null,
-        verification_status: 'Live Geocoded',
-      }
-    : matchedDbDest;
+  const currentDest = useMemo(() => {
+    if (!customDest) return matchedDbDest;
+    return {
+      id: -1,
+      name: customDest.name,
+      slug: customDest.name.toLowerCase().replace(/\s+/g, '-'),
+      state: 'India',
+      region: 'Custom Route',
+      latitude: customDest.lat,
+      longitude: customDest.lng,
+      short_description: customDest.name,
+      primary_category: 'Custom',
+      estimated_entry_cost_inr: null,
+      accessibility_features: '',
+      is_accessible: true,
+      is_closed: false,
+      closure_reason: null,
+      image_url: null,
+      image_attribution: null,
+      verification_status: 'Live Geocoded',
+    };
+  }, [customDest, matchedDbDest]);
   const currentOrigin = originPlace;
+  const stableOriginCoords = useMemo<[number, number]>(
+    () => [currentOrigin?.lat ?? 12.9716, currentOrigin?.lng ?? 77.5946],
+    [currentOrigin?.lat, currentOrigin?.lng]
+  );
   const quickOrigins: PlaceOption[] = Object.values(ORIGIN_HUBS).map((h) => ({
     name: h.name,
     subtitle: 'India Transit Hub',
@@ -118,6 +124,8 @@ export const EcoImpactTwin: React.FC<Props> = ({
                 baseline_occupancy: occupancy,
                 origin_lat: originPlace.lat,
                 origin_lng: originPlace.lng,
+                verified_distance_km: roadDistanceKm > 0 ? roadDistanceKm : undefined,
+                verified_duration_minutes: roadDurationMins > 0 ? roadDurationMins : undefined,
               }
             : {
                 baseline_destination_id: selectedDestId ?? undefined,
@@ -125,6 +133,8 @@ export const EcoImpactTwin: React.FC<Props> = ({
                 baseline_occupancy: occupancy,
                 origin_lat: originPlace.lat,
                 origin_lng: originPlace.lng,
+                verified_distance_km: roadDistanceKm > 0 ? roadDistanceKm : undefined,
+                verified_duration_minutes: roadDurationMins > 0 ? roadDurationMins : undefined,
               }
         );
         if (isMounted) {
@@ -138,13 +148,14 @@ export const EcoImpactTwin: React.FC<Props> = ({
 
     runComparison();
     return () => { isMounted = false; };
-  }, [selectedDestId, customDest, originPlace, baselineMode, occupancy]);
+  }, [selectedDestId, customDest, originPlace, baselineMode, occupancy, roadDistanceKm, roadDurationMins]);
 
   // Fetch OpenRouteService Route Coordinates for Map
   useEffect(() => {
     if (!currentDest || !currentOrigin) {
       setRouteCoords([]);
       setRoadDistanceKm(0);
+      setRoadDurationMins(0);
       return;
     }
 
@@ -164,6 +175,7 @@ export const EcoImpactTwin: React.FC<Props> = ({
         });
         if (isMounted) {
           setRoadDistanceKm(est.distance_km);
+          setRoadDurationMins(est.duration_minutes);
           setRouteCoords((est.route_coordinates as [number, number][]) || []);
           setIsRoadVerified(est.is_road_network_route || false);
         }
@@ -176,16 +188,19 @@ export const EcoImpactTwin: React.FC<Props> = ({
     return () => { isMounted = false; };
   }, [selectedDestId, originPlace, currentDest, currentOrigin]);
 
-  // Compute Multi-Route Details (Fastest, Economical, Greenest)
+  // Compute Multi-Route Details (Fastest, Economical, Greenest + Selected Mode/Occupancy)
   const multiRoutes = useMemo(() => {
     if (!currentDest || !currentOrigin) return null;
     return computeMultiRoutes({
       originCoords: [currentOrigin.lat, currentOrigin.lng],
       destCoords: [currentDest.latitude, currentDest.longitude],
       distanceKm: roadDistanceKm || comparison?.baseline.distance_km || 250,
-      baseRouteCoords: routeCoords
+      roadDurationMins: roadDurationMins || undefined,
+      baseRouteCoords: routeCoords,
+      selectedMode: baselineMode,
+      occupancy
     });
-  }, [currentDest, currentOrigin, roadDistanceKm, comparison, routeCoords]);
+  }, [currentDest, currentOrigin, roadDistanceKm, roadDurationMins, comparison, routeCoords, baselineMode, occupancy]);
 
   const handleSaveTrip = async () => {
     if (!comparison) return;
@@ -363,46 +378,79 @@ export const EcoImpactTwin: React.FC<Props> = ({
         </div>
       ) : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* 1. Interactive Simulator Map showing Fastest, Economical, and Greenest routes */}
+          {/* 1. Interactive Simulator Map + Route Itinerary Summary */}
           {currentDest && currentOrigin && (
-            <div className="editorial-card" style={{ padding: '4px', overflow: 'hidden' }}>
-              <DestinationMap
-                destinations={destinations}
-                selectedDestination={currentDest}
-                onSelectDestination={(d) => {
-                  setCustomDest(null);
-                  setSelectedDestId(d.id);
-                }}
-                originName={currentOrigin.name}
-                originCoords={[currentOrigin.lat, currentOrigin.lng]}
-                destName={currentDest.name}
-                distanceKm={roadDistanceKm || comparison?.baseline.distance_km || 250}
-                routeCoords={routeCoords}
-                isRoadVerified={isRoadVerified}
-                activeRouteType={activeRouteFilter}
-                onRouteChange={(r) => setActiveRouteFilter(r)}
-                height="380px"
-                showComparisonPanel={true}
-              />
-            </div>
+            <DestinationMap
+              destinations={destinations}
+              selectedDestination={currentDest}
+              onSelectDestination={(d) => {
+                setCustomDest(null);
+                setSelectedDestId(d.id);
+              }}
+              originName={currentOrigin.name}
+              originCoords={stableOriginCoords}
+              destName={currentDest.name}
+              distanceKm={roadDistanceKm || comparison?.baseline.distance_km || 250}
+              roadDurationMins={roadDurationMins || undefined}
+              selectedMode={baselineMode}
+              occupancy={occupancy}
+              routeCoords={routeCoords}
+              isRoadVerified={isRoadVerified}
+              activeRouteType={activeRouteFilter}
+              onRouteChange={(r) => setActiveRouteFilter(r)}
+              height="410px"
+              showComparisonPanel={true}
+              summaryLayout="split"
+            />
           )}
 
           {/* 2. Multi-Route Corridor Comparison Cards */}
           {multiRoutes && (
             <div className="editorial-card" style={{ padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-                <div>
-                  <span className="eyebrow" style={{ margin: 0 }}>Corridor Transit Options</span>
-                  <h3 style={{ fontSize: '1.2rem', margin: '4px 0 0' }}>
-                    Fastest, Most Economical & Greenest Comparison
-                  </h3>
-                </div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>
-                  Click card to inspect route on map
-                </span>
+              <div style={{ marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '1.2rem', margin: 0 }}>
+                  Corridor Transit Options
+                </h3>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+              {/* Selected Mode + Passenger Footprint Live Summary */}
+              <div style={{
+                marginBottom: '16px',
+                padding: '14px 16px',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-surface-warm)',
+                border: '1px solid var(--border-hairline)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+                fontVariantNumeric: 'tabular-nums'
+              }}>
+                <div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)', fontWeight: 500 }}>
+                    Your Selected Mode · {multiRoutes.occupancy} {multiRoutes.occupancy === 1 ? 'Passenger' : 'Passengers'}
+                  </div>
+                  <div style={{ fontSize: '0.96rem', fontWeight: 600, color: 'var(--color-ink)', marginTop: '2px' }}>
+                    {multiRoutes.selected.modeLabel} · {multiRoutes.selected.durationFormatted}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)', marginTop: '2px' }}>
+                    {multiRoutes.selected.isOccupancyAdjusted
+                      ? `Vehicle total ${multiRoutes.selected.totalGroupEmissionsKg} kg CO₂e split across ${multiRoutes.occupancy} passenger(s)`
+                      : `Per-passenger seat factor (group total ${multiRoutes.selected.totalGroupEmissionsKg} kg CO₂e)`}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--color-terracotta)' }}>
+                    {multiRoutes.selected.emissionsFormatted} <span style={{ fontSize: '0.78rem', fontWeight: 500 }}>/ pax</span>
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>
+                    Est. {multiRoutes.selected.costFormatted}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
                 {/* Fastest Route Card */}
                 <div
                   onClick={() => setActiveRouteFilter('fastest')}
@@ -412,7 +460,7 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     backgroundColor: activeRouteFilter === 'fastest' ? 'rgba(56, 189, 248, 0.12)' : 'var(--bg-surface-warm)',
                     border: `2px solid ${activeRouteFilter === 'fastest' ? '#38BDF8' : 'var(--border-hairline)'}`,
                     cursor: 'pointer',
-                    transition: 'all var(--transition-fast)',
+                    transition: 'background-color var(--transition-fast), border-color var(--transition-fast)',
                     position: 'relative'
                   }}
                 >
@@ -420,17 +468,17 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     <span style={{
                       backgroundColor: '#0284C7',
                       color: '#FFFFFF',
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '2px 7px',
-                      borderRadius: '4px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '6px',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '4px'
                     }}>
-                      <Zap size={11} /> FASTEST ROUTE
+                      <Zap size={12} strokeWidth={1.5} /> Fastest
                     </span>
-                    {activeRouteFilter === 'fastest' && <Check size={14} color="#0284C7" />}
+                    {activeRouteFilter === 'fastest' && <Check size={14} strokeWidth={1.5} color="#0284C7" />}
                   </div>
 
                   <h4 style={{ fontSize: '0.96rem', margin: '6px 0 10px' }}>
@@ -447,9 +495,15 @@ export const EcoImpactTwin: React.FC<Props> = ({
                       <b>{multiRoutes.fastest.costFormatted}</b>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-ink-muted)' }}>Emissions:</span>
+                      <span style={{ color: 'var(--color-ink-muted)' }}>Emissions (/pax):</span>
                       <span>{multiRoutes.fastest.emissionsFormatted}</span>
                     </div>
+                    {multiRoutes.occupancy > 1 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--color-ink-muted)' }}>
+                        <span>Group ({multiRoutes.occupancy} pax):</span>
+                        <span>{multiRoutes.fastest.totalGroupEmissionsKg} kg CO₂e</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -462,7 +516,7 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     backgroundColor: activeRouteFilter === 'economical' ? 'rgba(245, 158, 11, 0.12)' : 'var(--bg-surface-warm)',
                     border: `2px solid ${activeRouteFilter === 'economical' ? '#F59E0B' : 'var(--border-hairline)'}`,
                     cursor: 'pointer',
-                    transition: 'all var(--transition-fast)',
+                    transition: 'background-color var(--transition-fast), border-color var(--transition-fast)',
                     position: 'relative'
                   }}
                 >
@@ -470,17 +524,17 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     <span style={{
                       backgroundColor: '#D97706',
                       color: '#FFFFFF',
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '2px 7px',
-                      borderRadius: '4px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '6px',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '4px'
                     }}>
-                      <IndianRupee size={11} /> MOST ECONOMICAL
+                      <IndianRupee size={12} strokeWidth={1.5} /> Economical
                     </span>
-                    {activeRouteFilter === 'economical' && <Check size={14} color="#D97706" />}
+                    {activeRouteFilter === 'economical' && <Check size={14} strokeWidth={1.5} color="#D97706" />}
                   </div>
 
                   <h4 style={{ fontSize: '0.96rem', margin: '6px 0 10px' }}>
@@ -497,9 +551,15 @@ export const EcoImpactTwin: React.FC<Props> = ({
                       <b>{multiRoutes.economical.durationFormatted}</b>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-ink-muted)' }}>Emissions:</span>
+                      <span style={{ color: 'var(--color-ink-muted)' }}>Emissions (/pax):</span>
                       <span>{multiRoutes.economical.emissionsFormatted}</span>
                     </div>
+                    {multiRoutes.occupancy > 1 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--color-ink-muted)' }}>
+                        <span>Group ({multiRoutes.occupancy} pax):</span>
+                        <span>{multiRoutes.economical.totalGroupEmissionsKg} kg CO₂e</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -512,7 +572,7 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     backgroundColor: activeRouteFilter === 'greenest' ? 'rgba(16, 185, 129, 0.12)' : 'var(--bg-surface-warm)',
                     border: `2px solid ${activeRouteFilter === 'greenest' ? '#10B981' : 'var(--border-hairline)'}`,
                     cursor: 'pointer',
-                    transition: 'all var(--transition-fast)',
+                    transition: 'background-color var(--transition-fast), border-color var(--transition-fast)',
                     position: 'relative'
                   }}
                 >
@@ -520,17 +580,17 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     <span style={{
                       backgroundColor: '#059669',
                       color: '#FFFFFF',
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                      padding: '2px 7px',
-                      borderRadius: '4px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '6px',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '4px'
                     }}>
-                      <Leaf size={11} /> GREENEST (ECOROUTE)
+                      <Leaf size={12} strokeWidth={1.5} /> Greenest
                     </span>
-                    {activeRouteFilter === 'greenest' && <Check size={14} color="#059669" />}
+                    {activeRouteFilter === 'greenest' && <Check size={14} strokeWidth={1.5} color="#059669" />}
                   </div>
 
                   <h4 style={{ fontSize: '0.96rem', margin: '6px 0 10px' }}>
@@ -539,9 +599,15 @@ export const EcoImpactTwin: React.FC<Props> = ({
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.82rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-ink-muted)' }}>Emissions:</span>
+                      <span style={{ color: 'var(--color-ink-muted)' }}>Emissions (/pax):</span>
                       <b style={{ color: 'var(--color-primary)', fontSize: '0.92rem' }}>{multiRoutes.greenest.emissionsFormatted}</b>
                     </div>
+                    {multiRoutes.occupancy > 1 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--color-ink-muted)' }}>
+                        <span>Group ({multiRoutes.occupancy} pax):</span>
+                        <span>{multiRoutes.greenest.totalGroupEmissionsKg} kg CO₂e</span>
+                      </div>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--color-ink-muted)' }}>Duration:</span>
                       <b>{multiRoutes.greenest.durationFormatted}</b>
@@ -578,6 +644,14 @@ export const EcoImpactTwin: React.FC<Props> = ({
                       <span style={{ color: 'var(--color-ink-muted)' }}>Distance:</span>
                       <b>{comparison.baseline.distance_km} km</b>
                     </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--color-ink-muted)' }}>Est. Duration:</span>
+                      <b>{formatTransitDuration(comparison.baseline.duration_minutes)}</b>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--color-ink-muted)' }}>Passengers:</span>
+                      <b>{occupancy} {comparison.baseline.occupancy_adjusted ? '(vkm shared)' : '(pkm per seat)'}</b>
+                    </div>
                   </div>
 
                   <div style={{
@@ -585,18 +659,26 @@ export const EcoImpactTwin: React.FC<Props> = ({
                     padding: '16px',
                     borderRadius: 'var(--radius-md)',
                     backgroundColor: 'var(--bg-surface-warm)',
-                    textAlign: 'center'
+                    textAlign: 'center',
+                    fontVariantNumeric: 'tabular-nums'
                   }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>Passenger Footprint</span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>Per-Passenger Footprint</span>
                     <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--color-ink)', margin: '4px 0' }}>
                       {comparison.baseline.emissions_kg_co2e} <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>kg CO₂e</span>
                     </div>
+                    {occupancy > 1 && comparison.baseline.total_group_emissions_kg_co2e != null && (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>
+                        Total for {occupancy} passengers: <b>{comparison.baseline.total_group_emissions_kg_co2e} kg CO₂e</b>
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Eco-Twin Alternative Card */}
                 <div className="editorial-card" style={{ padding: '24px', borderLeft: '3px solid var(--color-primary)' }}>
-                  <span className="eyebrow" style={{ color: 'var(--color-primary)' }}>Recommended Eco-Twin</span>
+                  <span className="eyebrow" style={{ color: 'var(--color-primary)' }}>
+                    {comparison.comparison.is_twin_truly_greener ? 'Recommended Eco-Twin' : 'Eco-Twin Benchmark'}
+                  </span>
                   <h3 style={{ fontSize: '1.25rem', margin: '4px 0 16px' }}>{comparison.twin.destination_name}</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -607,21 +689,42 @@ export const EcoImpactTwin: React.FC<Props> = ({
                       <span style={{ color: 'var(--color-ink-muted)' }}>Distance:</span>
                       <b>{comparison.twin.distance_km} km</b>
                     </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--color-ink-muted)' }}>Est. Duration:</span>
+                      <b>{formatTransitDuration(comparison.twin.duration_minutes)}</b>
+                    </div>
                   </div>
 
                   <div style={{
                     marginTop: '16px',
                     padding: '16px',
                     borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--color-primary-tint)',
-                    textAlign: 'center'
+                    backgroundColor: comparison.comparison.is_twin_truly_greener ? 'var(--color-primary-tint)' : 'var(--bg-surface-warm)',
+                    textAlign: 'center',
+                    fontVariantNumeric: 'tabular-nums'
                   }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--color-primary)', fontWeight: 600 }}>
-                      Saves {comparison.comparison.reduction_percentage}% CO₂e
+                    <span style={{
+                      fontSize: '0.78rem',
+                      color: comparison.comparison.is_twin_truly_greener ? 'var(--color-primary)' : 'var(--color-ink-muted)',
+                      fontWeight: 600
+                    }}>
+                      {comparison.comparison.is_twin_truly_greener
+                        ? `Saves ${comparison.comparison.reduction_percentage}% CO₂e vs selected mode`
+                        : 'Selected mode is already lower carbon per passenger'}
                     </span>
-                    <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--color-primary)', margin: '4px 0' }}>
+                    <div style={{
+                      fontSize: '1.8rem',
+                      fontWeight: 700,
+                      color: comparison.comparison.is_twin_truly_greener ? 'var(--color-primary)' : 'var(--color-ink)',
+                      margin: '4px 0'
+                    }}>
                       {comparison.twin.emissions_kg_co2e} <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>kg CO₂e</span>
                     </div>
+                    {occupancy > 1 && comparison.twin.total_group_emissions_kg_co2e != null && (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>
+                        Total for {occupancy} passengers: <b>{comparison.twin.total_group_emissions_kg_co2e} kg CO₂e</b>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

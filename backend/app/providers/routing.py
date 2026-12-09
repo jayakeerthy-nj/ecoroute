@@ -31,17 +31,58 @@ class RoutingProvider:
     """Multi-modal routing provider with OpenRouteService and explicit Haversine fallback."""
 
     TIMEOUT_SECONDS = 6.0
-    # Average speed assumptions (km/h) for transit estimation
+    # Average speed assumptions (km/h) for Indian corridor transit estimation
     SPEED_KMH = {
-        "electric_rail": 75.0,
-        "diesel_rail": 65.0,
-        "electric_bus": 45.0,
-        "diesel_bus": 45.0,
-        "carpool_ev": 55.0,
-        "petrol_car": 55.0,
-        "diesel_suv": 55.0,
-        "bicycle": 15.0
+        "electric_rail": 78.0,
+        "diesel_rail": 56.0,
+        "electric_bus": 48.0,
+        "diesel_bus": 44.0,
+        "carpool_ev": 58.0,
+        "petrol_car": 60.0,
+        "diesel_suv": 58.0,
+        "bicycle": 16.0
     }
+
+    @classmethod
+    def compute_mode_duration_minutes(
+        cls,
+        distance_km: float,
+        mode: str,
+        ors_car_duration_seconds: float | None = None,
+        straight_distance_km: float | None = None
+    ) -> int:
+        """Computes realistic mode-specific travel duration in minutes."""
+        normalized = mode.lower().strip()
+        if normalized in ("electric_rail", "diesel_rail"):
+            # Rail corridors avoid winding ghat roads; approximate track length from straight-line when known
+            rail_km = round(straight_distance_km * 1.18, 1) if straight_distance_km else round(distance_km * 0.92, 1)
+            rail_km = max(1.0, rail_km)
+            speed = cls.SPEED_KMH[normalized]
+            station_overhead_mins = 15 if rail_km > 30 else 5
+            return max(15, int(round((rail_km / speed) * 60.0 + station_overhead_mins)))
+
+        if ors_car_duration_seconds is not None and ors_car_duration_seconds > 0:
+            base_car_mins = ors_car_duration_seconds / 60.0
+            if normalized == "diesel_bus":
+                return max(15, int(round(base_car_mins * 1.28)))
+            if normalized == "electric_bus":
+                return max(15, int(round(base_car_mins * 1.22)))
+            if normalized == "carpool_ev":
+                # Account for fast-charge stop overhead on intercity legs > 220 km
+                charge_stops = max(0, int((distance_km - 100) // 240))
+                return max(10, int(round(base_car_mins + charge_stops * 20)))
+            if normalized == "diesel_suv":
+                return max(10, int(round(base_car_mins * 1.03)))
+            if normalized == "bicycle":
+                return max(10, int(round((distance_km / cls.SPEED_KMH["bicycle"]) * 60.0)))
+            return max(10, int(round(base_car_mins)))
+
+        speed = cls.SPEED_KMH.get(normalized, 55.0)
+        base_mins = (distance_km / speed) * 60.0
+        if normalized == "carpool_ev":
+            charge_stops = max(0, int((distance_km - 100) // 240))
+            base_mins += charge_stops * 20
+        return max(15, int(round(base_mins)))
 
     @classmethod
     async def estimate_route(
@@ -112,10 +153,14 @@ class RoutingProvider:
                             # ORS coords are [lng, lat], convert to [lat, lng]
                             lat_lng_coords = [[c[1], c[0]] for c in sampled_coords]
                             
-                            # Adjust duration if mode is electric rail or bus
+                            # Mode-accurate duration based on ORS road graph or rail corridor speed
                             dist_km = round(dist_meters / 1000.0, 1)
-                            speed = cls.SPEED_KMH.get(mode, 55.0)
-                            computed_dur = int(round((dist_km / speed) * 60.0)) if mode in ("electric_rail", "diesel_rail") else int(round(dur_seconds / 60.0))
+                            computed_dur = cls.compute_mode_duration_minutes(
+                                distance_km=dist_km,
+                                mode=mode,
+                                ors_car_duration_seconds=dur_seconds,
+                                straight_distance_km=straight_dist
+                            )
 
                             res = {
                                 "distance_km": dist_km,
@@ -136,8 +181,12 @@ class RoutingProvider:
         est_road_km = round(straight_dist * road_multiplier, 1)
         
         # Calculate duration based on mode speed
-        speed = cls.SPEED_KMH.get(mode, 50.0)
-        dur_mins = int(round((est_road_km / speed) * 60.0))
+        dur_mins = cls.compute_mode_duration_minutes(
+            distance_km=est_road_km,
+            mode=mode,
+            ors_car_duration_seconds=None,
+            straight_distance_km=straight_dist
+        )
 
         # Synthetic intermediate waypoints for visual map representation
         lat_step = (dest_lat - origin_lat) / 4.0

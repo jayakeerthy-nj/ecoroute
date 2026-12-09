@@ -14,8 +14,11 @@ database_url = settings.DATABASE_URL.strip()
 if database_url.startswith("psql "):
     database_url = database_url[5:].strip()
 database_url = database_url.strip("'\"")
-if "<redacted>" in database_url:
-    logger.warning("DATABASE_URL still contains '<redacted>' placeholder; falling back to local SQLite (ecoroute_dev.db). Replace <redacted> in .env with your real Aiven password to use PostgreSQL.")
+if not database_url or "<redacted>" in database_url:
+    if "<redacted>" in database_url:
+        logger.warning("DATABASE_URL still contains '<redacted>' placeholder; falling back to local SQLite (ecoroute_dev.db). Replace <redacted> in .env with your real Aiven password to use PostgreSQL.")
+    else:
+        logger.info("DATABASE_URL is empty; falling back to local SQLite (ecoroute_dev.db).")
     database_url = "sqlite:///./ecoroute_dev.db"
 elif database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql+psycopg2://", 1)

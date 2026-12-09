@@ -10,7 +10,7 @@ Conforms to Section 7 & 12:
 """
 from typing import Dict, Any, Optional
 from app.services.emissions_service import EmissionsService
-from app.providers.routing import haversine_km
+from app.providers.routing import RoutingProvider, haversine_km
 
 # Curated, ecologically vetted Twin Pairings for destinations across India
 # Key: baseline destination slug -> Twin alternative details
@@ -219,15 +219,34 @@ class EcoTwinService:
         origin_lat: float = 12.9716,
         origin_lng: float = 77.5946,
         baseline_mode: str = "diesel_suv",
-        baseline_occupancy: int = 1
+        baseline_occupancy: int = 1,
+        verified_distance_km: Optional[float] = None,
+        verified_duration_minutes: Optional[int] = None
     ) -> Dict[str, Any]:
         """
-        Calculates baseline vs twin impact metrics.
+        Calculates baseline vs twin impact metrics with mode-accurate durations
+        and occupancy-aware vkm/pkm emissions accounting.
         """
-        # Calculate baseline route distance and emissions
-        base_dist = round(haversine_km(origin_lat, origin_lng, baseline_lat, baseline_lng) * 1.30, 1)
-        base_em_res = EmissionsService.calculate_leg_emissions(base_dist, baseline_mode, baseline_occupancy)
-        base_dur = int(round((base_dist / 55.0) * 60.0))
+        valid_occupancy = max(1, min(baseline_occupancy, 8))
+        straight_base = haversine_km(origin_lat, origin_lng, baseline_lat, baseline_lng)
+        if verified_distance_km is not None and verified_distance_km > 0:
+            base_dist = round(verified_distance_km, 1)
+        else:
+            road_mult = 1.32 if straight_base > 50 else 1.25
+            base_dist = round(straight_base * road_mult, 1)
+
+        base_em_res = EmissionsService.calculate_leg_emissions(base_dist, baseline_mode, valid_occupancy)
+        ors_car_secs = (
+            float(verified_duration_minutes) * 60.0
+            if verified_duration_minutes is not None and verified_duration_minutes > 0
+            else None
+        )
+        base_dur = RoutingProvider.compute_mode_duration_minutes(
+            distance_km=base_dist,
+            mode=baseline_mode,
+            ors_car_duration_seconds=ors_car_secs,
+            straight_distance_km=straight_base
+        )
 
         # Check for specific curated twin, else create a mode-optimized twin for same destination
         pairing = TWIN_PAIRINGS.get(baseline_slug)
@@ -239,7 +258,9 @@ class EcoTwinService:
             twin_rationale = pairing["environmental_reason"]
             crowd_benefit = pairing["crowd_dispersal_benefit"]
             activity_sim = pairing["activity_similarity"]
-            twin_dist = round(haversine_km(origin_lat, origin_lng, twin_lat, twin_lng) * 1.30, 1)
+            straight_twin = haversine_km(origin_lat, origin_lng, twin_lat, twin_lng)
+            twin_mult = 1.32 if straight_twin > 50 else 1.25
+            twin_dist = round(straight_twin * twin_mult, 1)
         else:
             # Transit-mode twin for the same destination (e.g. train instead of SUV)
             twin_name = f"{baseline_dest_name} (Via Electric Rail & Clean Transit)"
@@ -249,16 +270,31 @@ class EcoTwinService:
             twin_rationale = "Switches private internal-combustion journey to electrified mass rail transit."
             crowd_benefit = "Reduces private vehicle congestion and parking pressure at entrance checkpoints."
             activity_sim = "Identical destination activities with a substantially cleaner transit journey."
+            straight_twin = straight_base
             twin_dist = base_dist
 
-        twin_em_res = EmissionsService.calculate_leg_emissions(twin_dist, twin_mode, occupancy=1)
-        twin_speed = 75.0 if "rail" in twin_mode else 45.0
-        twin_dur = int(round((twin_dist / twin_speed) * 60.0))
+        twin_alt_occupancy = valid_occupancy if twin_mode == "carpool_ev" else 1
+        twin_em_res = EmissionsService.calculate_leg_emissions(twin_dist, twin_mode, occupancy=twin_alt_occupancy)
+        twin_dur = RoutingProvider.compute_mode_duration_minutes(
+            distance_km=twin_dist,
+            mode=twin_mode,
+            ors_car_duration_seconds=ors_car_secs if not pairing else None,
+            straight_distance_km=straight_twin
+        )
 
         # Anti-greenwashing comparison check
         comparison = EmissionsService.compare_itineraries(
-            base_dist, baseline_mode, baseline_occupancy,
-            twin_dist, twin_mode, alternative_occupancy=1
+            base_dist, baseline_mode, valid_occupancy,
+            twin_dist, twin_mode, alternative_occupancy=twin_alt_occupancy
+        )
+
+        base_group_co2e = (
+            round(base_em_res.emissions_kg_co2e * valid_occupancy, 3)
+            if base_em_res.emissions_kg_co2e is not None else None
+        )
+        twin_group_co2e = (
+            round(twin_em_res.emissions_kg_co2e * valid_occupancy, 3)
+            if twin_em_res.emissions_kg_co2e is not None else None
         )
 
         return {
@@ -268,6 +304,10 @@ class EcoTwinService:
                 "distance_km": base_dist,
                 "duration_minutes": base_dur,
                 "emissions_kg_co2e": base_em_res.emissions_kg_co2e,
+                "total_group_emissions_kg_co2e": base_group_co2e,
+                "occupancy_used": valid_occupancy,
+                "occupancy_adjusted": base_em_res.occupancy_adjusted,
+                "factor_type": base_em_res.factor_type,
                 "factor_used": base_em_res.factor_used,
                 "status_message": base_em_res.status_message
             },
@@ -277,6 +317,10 @@ class EcoTwinService:
                 "distance_km": twin_dist,
                 "duration_minutes": twin_dur,
                 "emissions_kg_co2e": twin_em_res.emissions_kg_co2e,
+                "total_group_emissions_kg_co2e": twin_group_co2e,
+                "occupancy_used": twin_alt_occupancy,
+                "occupancy_adjusted": twin_em_res.occupancy_adjusted,
+                "factor_type": twin_em_res.factor_type,
                 "factor_used": twin_em_res.factor_used,
                 "status_message": twin_em_res.status_message
             },

@@ -105,6 +105,8 @@ export const api = {
     baseline_occupancy: number;
     origin_lat?: number;
     origin_lng?: number;
+    verified_distance_km?: number;
+    verified_duration_minutes?: number;
   }): Promise<ItineraryTwinComparison> {
     const res = await fetch(`${API_BASE}/recommendations/compare`, {
       method: 'POST',

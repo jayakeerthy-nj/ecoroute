@@ -164,6 +164,10 @@ export interface ItineraryTwinComparison {
     distance_km: number;
     duration_minutes: number;
     emissions_kg_co2e: number | null;
+    total_group_emissions_kg_co2e?: number | null;
+    occupancy_used?: number;
+    occupancy_adjusted?: boolean;
+    factor_type?: string | null;
     factor_used: string | null;
     status_message: string;
   };
@@ -173,6 +177,10 @@ export interface ItineraryTwinComparison {
     distance_km: number;
     duration_minutes: number;
     emissions_kg_co2e: number | null;
+    total_group_emissions_kg_co2e?: number | null;
+    occupancy_used?: number;
+    occupancy_adjusted?: boolean;
+    factor_type?: string | null;
     factor_used: string | null;
     status_message: string;
   };

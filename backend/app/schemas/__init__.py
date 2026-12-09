@@ -265,6 +265,8 @@ class ItineraryComparisonRequest(BaseModel):
     origin_lat: float = 12.9716
     origin_lng: float = 77.5946
     origin_city: str = "Bengaluru"
+    verified_distance_km: Optional[float] = None
+    verified_duration_minutes: Optional[int] = None
 
 
 class ItineraryTwinComparison(BaseModel):
