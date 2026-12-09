@@ -4,11 +4,19 @@ import type {
   LocalBusiness, ImpactAction, SavedTrip
 } from '../types';
 
-const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || (
-  typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+function normalizeApiBase(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
+}
+
+const envApiBase = (import.meta as any).env?.VITE_API_BASE_URL;
+const API_BASE = envApiBase
+  ? normalizeApiBase(envApiBase)
+  : typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
     ? 'http://127.0.0.1:8000/api/v1'
-    : '/api/v1'
-);
+    : typeof window !== 'undefined' && window.location.hostname.endsWith('.workers.dev')
+      ? 'https://ecoroute-ezhf.onrender.com/api/v1'
+      : '/api/v1';
 
 function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('ecoroute_token') : null;
