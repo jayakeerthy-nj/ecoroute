@@ -1,0 +1,14 @@
+{
+  "name": "ecoroute",
+  "private": true,
+  "scripts": {
+    "dev:backend": "cd backend && ./venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev": "concurrently -k -n API,WEB -c green,cyan \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "build": "npm --prefix frontend run build",
+    "lint": "npm --prefix frontend run lint"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
