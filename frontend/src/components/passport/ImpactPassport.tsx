@@ -62,7 +62,7 @@ export const ImpactPassport: React.FC = () => {
   const verifiedCount = actions.filter(a => a.verification_status === 'Partner verified').length;
 
   return (
-    <div className="content-container" style={{ padding: '40px 24px 80px' }}>
+    <div className="content-container page-section-pad">
       {/* Editorial Header */}
       <div style={{
         display: 'flex',
@@ -82,7 +82,7 @@ export const ImpactPassport: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
           {/* Index Badges */}
           <div style={{
             display: 'flex',
@@ -134,7 +134,7 @@ export const ImpactPassport: React.FC = () => {
       </div>
 
       {/* View Switcher: Stamp Grid vs Timeline */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <h3 style={{ fontSize: '1.15rem' }}>Passport Activity Stamps</h3>
         <div className="segmented-control">
           <button
@@ -198,7 +198,7 @@ export const ImpactPassport: React.FC = () => {
         /* Stamp Grid */
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
           gap: '20px'
         }}>
           {actions.map((act) => (

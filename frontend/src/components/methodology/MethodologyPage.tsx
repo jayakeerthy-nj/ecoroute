@@ -67,7 +67,7 @@ export const MethodologyPage: React.FC = () => {
   };
 
   return (
-    <div className="content-container" style={{ padding: '40px 24px 80px' }}>
+    <div className="content-container page-section-pad">
       {/* Header */}
       <div style={{ marginBottom: '40px', maxWidth: '840px' }}>
         <span className="eyebrow">Scientific Integrity Standard</span>
@@ -81,11 +81,11 @@ export const MethodologyPage: React.FC = () => {
 
       {/* Two-Column Layout: Sticky TOC on Left, Long-form on Right */}
       <div className="methodology-layout">
-        {/* Sticky Table of Contents */}
-        <aside style={{ position: 'sticky', top: '88px' }}>
+        {/* Sticky Table of Contents (Desktop only; static on mobile) */}
+        <aside className="methodology-toc">
           <div className="editorial-card" style={{ padding: '20px' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--color-ink-muted)', display: 'block', marginBottom: '14px' }}>
-              Contents Navigation
+            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-ink-muted)', display: 'block', marginBottom: '12px' }}>
+              Contents
             </span>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {[

@@ -18,7 +18,7 @@ import { NearbyWalk } from './components/ui/nearby-walk-menu';
 import { PlaceSearchInput, type PlaceOption } from './components/ui/place-search-input';
 import { useScrollReveal } from './lib/useScrollReveal';
 import {
-  Compass, Map, Award, Search,
+  Compass, Map, Award, Search, Store, Menu, X, BookOpen, Bookmark,
   ArrowRight, ArrowLeftRight, LogIn, Sun, Moon, Train, Car,
   User
 } from 'lucide-react';
@@ -100,6 +100,7 @@ export function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [isNavScrolled, setIsNavScrolled] = useState<boolean>(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState<boolean>(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
   // Slideshow State
   const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
@@ -134,6 +135,8 @@ export function App() {
 
   const navigateTo = (tab: 'home' | 'explore' | 'planner' | 'saved' | 'passport' | 'directory' | 'methodology' | 'login') => {
     setActiveTab(tab);
+    setIsMobileMenuOpen(false);
+    setIsUserMenuOpen(false);
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   };
 
@@ -331,11 +334,11 @@ export function App() {
               {theme === 'light' ? <Moon size={18} strokeWidth={1.5} /> : <Sun size={18} strokeWidth={1.5} />}
             </button>
 
-            {/* Outlined Plan My Trip Button */}
+            {/* Outlined Plan My Trip Button (Desktop/Tablet) */}
             <button
               onClick={() => navigateTo('planner')}
-              className="btn-outline-nav"
-              style={{ height: '40px', padding: '0 18px', fontSize: '0.86rem' }}
+              className="btn-outline-nav nav-plan-btn"
+              style={{ height: '44px', padding: '0 18px', fontSize: '0.86rem' }}
             >
               Plan my trip
             </button>
@@ -346,8 +349,8 @@ export function App() {
                 <button
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                   style={{
-                    width: '40px',
-                    height: '40px',
+                    width: '44px',
+                    height: '44px',
                     borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--border-hairline)',
                     backgroundColor: 'var(--bg-surface)',
@@ -440,12 +443,22 @@ export function App() {
               <button
                 onClick={() => navigateTo('login')}
                 className="btn-secondary"
-                style={{ height: '40px', padding: '0 14px', fontSize: '0.86rem' }}
+                style={{ height: '44px', padding: '0 14px', fontSize: '0.86rem' }}
               >
                 <LogIn size={15} strokeWidth={1.5} />
                 <span>Sign In</span>
               </button>
             )}
+
+            {/* Mobile Menu Button */}
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="theme-toggle-btn mobile-menu-trigger"
+              aria-label="Open navigation menu"
+            >
+              <Menu size={18} strokeWidth={1.5} />
+            </button>
           </div>
         </div>
       </header>
@@ -874,7 +887,7 @@ export function App() {
             2. DEDICATED EXPLORE INDIA PAGE (Registry Browser & Interactive Map)
             ========================================================================= */}
         {activeTab === 'explore' && (
-          <div className="content-container" style={{ padding: '40px 24px 80px' }}>
+          <div className="content-container page-section-pad">
             {/* Header */}
             <div style={{ marginBottom: '32px' }}>
               <span className="eyebrow">Verified Subcontinent Registry</span>
@@ -1052,7 +1065,7 @@ export function App() {
                 ) : (
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
                     gap: '20px'
                   }}>
                     {displayedDestinations.map(dest => (
@@ -1175,7 +1188,7 @@ export function App() {
             8. DEDICATED SAVED TRIPS PAGE
             ========================================================================= */}
         {activeTab === 'saved' && (
-          <div className="content-container" style={{ padding: '40px 24px 80px' }}>
+          <div className="content-container page-section-pad">
             <SavedTripsList onPlanNew={() => setActiveTab('planner')} />
           </div>
         )}
@@ -1290,54 +1303,132 @@ export function App() {
         </div>
       </footer>
 
+      {/* Mobile Navigation Drawer */}
+      {isMobileMenuOpen && (
+        <div className="slide-drawer-backdrop" onClick={() => setIsMobileMenuOpen(false)}>
+          <nav
+            className="mobile-drawer-panel"
+            aria-label="Mobile navigation"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="slide-drawer-header">
+              <div className="nav-brand" style={{ color: 'var(--color-ink)' }}>
+                <EcoRouteMark className="nav-brand-leaf" size={22} />
+                <span>EcoRoute</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="theme-toggle-btn"
+                aria-label="Close navigation menu"
+              >
+                <X size={18} strokeWidth={1.5} />
+              </button>
+            </div>
+            <div className="slide-drawer-body" style={{ gap: '8px' }}>
+              {[
+                { id: 'home' as const, label: 'Home', icon: <Compass size={18} strokeWidth={1.5} /> },
+                { id: 'explore' as const, label: 'Explore Destinations', icon: <Search size={18} strokeWidth={1.5} /> },
+                { id: 'planner' as const, label: 'Eco-Twin Simulator', icon: <Map size={18} strokeWidth={1.5} /> },
+                { id: 'passport' as const, label: 'Impact Passport', icon: <Award size={18} strokeWidth={1.5} /> },
+                { id: 'directory' as const, label: 'Local Directory', icon: <Store size={18} strokeWidth={1.5} /> },
+                { id: 'methodology' as const, label: 'Methodology & Standards', icon: <BookOpen size={18} strokeWidth={1.5} /> },
+                { id: 'saved' as const, label: 'Saved Itineraries', icon: <Bookmark size={18} strokeWidth={1.5} /> },
+                { id: 'login' as const, label: currentUser ? 'Profile Account' : 'Sign In / Demo', icon: <User size={18} strokeWidth={1.5} /> },
+              ].map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      width: '100%',
+                      minHeight: '46px',
+                      padding: '0 14px',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: isActive ? 'var(--color-primary-tint)' : 'transparent',
+                      color: isActive ? 'var(--color-primary)' : 'var(--color-ink)',
+                      fontWeight: isActive ? 600 : 500,
+                      fontSize: '0.95rem',
+                      textAlign: 'left',
+                      border: isActive ? '1px solid var(--border-hairline)' : '1px solid transparent'
+                    }}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="slide-drawer-footer" style={{ justifyContent: 'stretch' }}>
+              <button
+                type="button"
+                onClick={() => navigateTo('planner')}
+                className="btn-primary"
+                style={{ width: '100%' }}
+              >
+                <span>Plan my trip</span>
+                <ArrowRight size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+          </nav>
+        </div>
+      )}
+
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="mobile-nav-bar">
+      <nav className="mobile-nav-bar" aria-label="Primary mobile navigation">
         <button
+          type="button"
           onClick={() => navigateTo('home')}
           className={`mobile-nav-item ${activeTab === 'home' ? 'active' : ''}`}
+          aria-current={activeTab === 'home' ? 'page' : undefined}
         >
           <Compass size={18} strokeWidth={1.5} />
           <span>Home</span>
         </button>
 
         <button
+          type="button"
           onClick={() => navigateTo('explore')}
           className={`mobile-nav-item ${activeTab === 'explore' ? 'active' : ''}`}
+          aria-current={activeTab === 'explore' ? 'page' : undefined}
         >
           <Search size={18} strokeWidth={1.5} />
           <span>Explore</span>
         </button>
 
         <button
+          type="button"
           onClick={() => navigateTo('planner')}
           className={`mobile-nav-item ${activeTab === 'planner' ? 'active' : ''}`}
+          aria-current={activeTab === 'planner' ? 'page' : undefined}
         >
           <Map size={18} strokeWidth={1.5} />
           <span>Simulator</span>
         </button>
 
         <button
+          type="button"
           onClick={() => navigateTo('passport')}
           className={`mobile-nav-item ${activeTab === 'passport' ? 'active' : ''}`}
+          aria-current={activeTab === 'passport' ? 'page' : undefined}
         >
           <Award size={18} strokeWidth={1.5} />
           <span>Passport</span>
         </button>
 
         <button
-          onClick={() => navigateTo('methodology')}
-          className={`mobile-nav-item ${activeTab === 'methodology' ? 'active' : ''}`}
+          type="button"
+          onClick={() => navigateTo('directory')}
+          className={`mobile-nav-item ${activeTab === 'directory' ? 'active' : ''}`}
+          aria-current={activeTab === 'directory' ? 'page' : undefined}
         >
-          <LogIn size={18} strokeWidth={1.5} />
-          <span>Methodology</span>
-        </button>
-
-        <button
-          onClick={() => navigateTo('login')}
-          className={`mobile-nav-item ${activeTab === 'login' ? 'active' : ''}`}
-        >
-          <User size={18} strokeWidth={1.5} />
-          <span>Account</span>
+          <Store size={18} strokeWidth={1.5} />
+          <span>Directory</span>
         </button>
       </nav>
     </div>

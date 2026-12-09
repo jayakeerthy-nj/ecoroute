@@ -203,7 +203,7 @@ export const EcoImpactTwin: React.FC<Props> = ({
   };
 
   return (
-    <div className="content-container" style={{ padding: '40px 24px 80px' }}>
+    <div className="content-container page-section-pad">
       {/* Editorial Header */}
       <div style={{ marginBottom: '28px' }}>
         <span className="eyebrow">Interactive Simulation Engine</span>

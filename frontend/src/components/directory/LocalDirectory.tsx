@@ -67,7 +67,7 @@ export const LocalDirectory: React.FC = () => {
   };
 
   return (
-    <div className="content-container" style={{ padding: '40px 24px 80px' }}>
+    <div className="content-container page-section-pad">
       {/* Editorial Header */}
       <div style={{ marginBottom: '32px' }}>
         <span className="eyebrow">Grassroots Indian Enterprises</span>

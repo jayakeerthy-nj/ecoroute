@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import type { DestinationSummary } from '../../types';
-import { Navigation, Layers, Zap, IndianRupee, Leaf, Check, SlidersHorizontal } from 'lucide-react';
+import { Navigation, Layers, Zap, IndianRupee, Leaf, Check, SlidersHorizontal, Clock } from 'lucide-react';
 import { computeMultiRoutes, type MultiRouteOption } from '../../lib/routeComparison';
 
 interface Props {
@@ -375,19 +375,19 @@ export const DestinationMap: React.FC<Props> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '2px',
-              transition: 'all 0.15s ease'
+              transition: 'background-color 150ms ease-out, border-color 150ms ease-out'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#38BDF8', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                <Zap size={12} /> FASTEST
+              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#38BDF8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Zap size={12} strokeWidth={1.5} /> Fastest
               </span>
-              {currentRouteFilter === 'fastest' && <Check size={12} color="#38BDF8" />}
+              {currentRouteFilter === 'fastest' && <Check size={12} strokeWidth={1.5} color="#38BDF8" />}
             </div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
               {multiRoutes.fastest.durationFormatted}
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94A3B8' }}>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>
               {multiRoutes.fastest.costFormatted}
             </div>
           </button>
@@ -400,26 +400,26 @@ export const DestinationMap: React.FC<Props> = ({
               background: currentRouteFilter === 'economical' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.04)',
               border: `1px solid ${currentRouteFilter === 'economical' ? '#F59E0B' : 'rgba(255, 255, 255, 0.08)'}`,
               borderRadius: '8px',
-              padding: '6px 8px',
+              padding: '8px 10px',
               color: '#FFFFFF',
               cursor: 'pointer',
               textAlign: 'left',
               display: 'flex',
               flexDirection: 'column',
               gap: '2px',
-              transition: 'all 0.15s ease'
+              transition: 'background-color 150ms ease-out, border-color 150ms ease-out'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#F59E0B', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                <IndianRupee size={12} /> ECONOMICAL
+              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#F59E0B', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <IndianRupee size={12} strokeWidth={1.5} /> Economical
               </span>
-              {currentRouteFilter === 'economical' && <Check size={12} color="#F59E0B" />}
+              {currentRouteFilter === 'economical' && <Check size={12} strokeWidth={1.5} color="#F59E0B" />}
             </div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
               {multiRoutes.economical.costFormatted}
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94A3B8' }}>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>
               {multiRoutes.economical.durationFormatted}
             </div>
           </button>
@@ -432,26 +432,26 @@ export const DestinationMap: React.FC<Props> = ({
               background: currentRouteFilter === 'greenest' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
               border: `1px solid ${currentRouteFilter === 'greenest' ? '#10B981' : 'rgba(255, 255, 255, 0.08)'}`,
               borderRadius: '8px',
-              padding: '6px 8px',
+              padding: '8px 10px',
               color: '#FFFFFF',
               cursor: 'pointer',
               textAlign: 'left',
               display: 'flex',
               flexDirection: 'column',
               gap: '2px',
-              transition: 'all 0.15s ease'
+              transition: 'background-color 150ms ease-out, border-color 150ms ease-out'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#34D399', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                <Leaf size={12} /> GREENEST
+              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#34D399', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Leaf size={12} strokeWidth={1.5} /> Greenest
               </span>
-              {currentRouteFilter === 'greenest' && <Check size={12} color="#34D399" />}
+              {currentRouteFilter === 'greenest' && <Check size={12} strokeWidth={1.5} color="#34D399" />}
             </div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#6EE7B7' }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#6EE7B7', fontVariantNumeric: 'tabular-nums' }}>
               {multiRoutes.greenest.emissionsFormatted}
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94A3B8' }}>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>
               Save {multiRoutes.greenest.co2SavingsPercent}% CO₂
             </div>
           </button>
@@ -464,7 +464,7 @@ export const DestinationMap: React.FC<Props> = ({
               background: currentRouteFilter === 'all' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)',
               border: `1px solid ${currentRouteFilter === 'all' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)'}`,
               borderRadius: '8px',
-              padding: '6px 8px',
+              padding: '8px 10px',
               color: '#FFFFFF',
               cursor: 'pointer',
               textAlign: 'center',
@@ -473,12 +473,12 @@ export const DestinationMap: React.FC<Props> = ({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '3px',
-              transition: 'all 0.15s ease'
+              transition: 'background-color 150ms ease-out, border-color 150ms ease-out'
             }}
           >
-            <SlidersHorizontal size={14} color="#94A3B8" />
-            <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>Show All 3</span>
-            <span style={{ fontSize: '0.68rem', color: '#94A3B8' }}>Compare Map</span>
+            <SlidersHorizontal size={14} strokeWidth={1.5} color="#94A3B8" />
+            <span style={{ fontSize: '0.74rem', fontWeight: 600 }}>Show All 3</span>
+            <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>Compare Map</span>
           </button>
         </div>
       )}
@@ -514,9 +514,10 @@ export const DestinationMap: React.FC<Props> = ({
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '0.82rem' }}>
-              <span style={{ color: '#E2E8F0' }}>
-                ⏱ <b>{activeOption.durationFormatted}</b>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '0.82rem', flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ color: '#E2E8F0', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Clock size={13} strokeWidth={1.5} />
+                <b>{activeOption.durationFormatted}</b>
               </span>
               <span style={{ color: '#FCD34D' }}>
                 <b>{activeOption.costFormatted}</b>

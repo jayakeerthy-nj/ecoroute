@@ -36,18 +36,11 @@ export const BiodiversityPanel: React.FC<Props> = ({ destination, onClose, onPla
   }, [destination]);
 
   return (
-    <div className="slide-drawer-backdrop" onClick={onClose} style={{ alignItems: 'center', justifyContent: 'center' }}>
+    <div className="slide-drawer-backdrop modal-dialog-backdrop" onClick={onClose}>
       <div
-        className="editorial-card"
+        className="editorial-card modal-dialog-card"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '560px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          backgroundColor: 'var(--bg-surface)',
-          padding: 0
-        }}
+        style={{ maxWidth: '560px' }}
       >
         {/* Header */}
         <div style={{
@@ -73,9 +66,9 @@ export const BiodiversityPanel: React.FC<Props> = ({ destination, onClose, onPla
             type="button"
             onClick={onClose}
             className="theme-toggle-btn"
-            style={{ width: '36px', height: '36px' }}
+            aria-label="Close ecological context"
           >
-            <X size={18} />
+            <X size={18} strokeWidth={1.5} />
           </button>
         </div>
 

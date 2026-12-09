@@ -94,9 +94,9 @@ export const AICopilotModal: React.FC<Props> = ({
             type="button"
             onClick={onClose}
             className="theme-toggle-btn"
-            style={{ width: '36px', height: '36px' }}
+            aria-label="Close Trip Assistant"
           >
-            <X size={18} />
+            <X size={18} strokeWidth={1.5} />
           </button>
         </div>
 
@@ -105,7 +105,7 @@ export const AICopilotModal: React.FC<Props> = ({
           {/* Natural Language Prompt Input */}
           <div className="field-input-group">
             <label className="field-label">Describe your intended journey</label>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <input
                 type="text"
                 value={prompt}
@@ -115,6 +115,7 @@ export const AICopilotModal: React.FC<Props> = ({
                 }}
                 placeholder="e.g. 3 day trip to ooty from bangalore via electric rail"
                 className="field-input"
+                style={{ flex: '1 1 220px' }}
               />
               <button
                 type="button"
