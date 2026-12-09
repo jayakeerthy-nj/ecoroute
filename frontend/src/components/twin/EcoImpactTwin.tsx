@@ -78,21 +78,29 @@ export const EcoImpactTwin: React.FC<Props> = ({
     () => [currentOrigin?.lat ?? 12.9716, currentOrigin?.lng ?? 77.5946],
     [currentOrigin?.lat, currentOrigin?.lng]
   );
-  const quickOrigins: PlaceOption[] = Object.values(ORIGIN_HUBS).map((h) => ({
-    name: h.name,
-    subtitle: 'India Transit Hub',
-    lat: h.lat,
-    lng: h.lng,
-    source: 'hub',
-  }));
-  const quickDests: PlaceOption[] = destinations.map((d) => ({
-    name: d.name,
-    subtitle: `${d.state} · ${d.primary_category}`,
-    lat: d.latitude,
-    lng: d.longitude,
-    source: 'destination',
-    destination_id: d.id,
-  }));
+  const quickOrigins: PlaceOption[] = useMemo(
+    () =>
+      Object.values(ORIGIN_HUBS).map((h) => ({
+        name: h.name,
+        subtitle: 'India Transit Hub',
+        lat: h.lat,
+        lng: h.lng,
+        source: 'hub',
+      })),
+    []
+  );
+  const quickDests: PlaceOption[] = useMemo(
+    () =>
+      destinations.map((d) => ({
+        name: d.name,
+        subtitle: `${d.state} · ${d.primary_category}`,
+        lat: d.latitude,
+        lng: d.longitude,
+        source: 'destination',
+        destination_id: d.id,
+      })),
+    [destinations]
+  );
 
   useEffect(() => {
     if (initialDestination) {

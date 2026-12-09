@@ -261,21 +261,29 @@ export function App() {
     () => [currentHub.lat, currentHub.lng],
     [currentHub.lat, currentHub.lng]
   );
-  const quickHubOptions: PlaceOption[] = Object.values(DEPARTURE_HUBS).map((h) => ({
-    name: h.name,
-    subtitle: 'India Transit Hub',
-    lat: h.lat,
-    lng: h.lng,
-    source: 'hub',
-  }));
-  const quickDestOptions: PlaceOption[] = destinations.map((d) => ({
-    name: d.name,
-    subtitle: `${d.state} · ${d.primary_category}`,
-    lat: d.latitude,
-    lng: d.longitude,
-    source: 'destination',
-    destination_id: d.id,
-  }));
+  const quickHubOptions: PlaceOption[] = useMemo(
+    () =>
+      Object.values(DEPARTURE_HUBS).map((h) => ({
+        name: h.name,
+        subtitle: 'India Transit Hub',
+        lat: h.lat,
+        lng: h.lng,
+        source: 'hub',
+      })),
+    []
+  );
+  const quickDestOptions: PlaceOption[] = useMemo(
+    () =>
+      destinations.map((d) => ({
+        name: d.name,
+        subtitle: `${d.state} · ${d.primary_category}`,
+        lat: d.latitude,
+        lng: d.longitude,
+        source: 'destination',
+        destination_id: d.id,
+      })),
+    [destinations]
+  );
 
   return (
     <div className="app-shell">

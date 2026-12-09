@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MapPin, Navigation, Search, Train, X } from 'lucide-react';
 import { api } from '../../lib/api';
+import { searchClientIndiaGeocoders, searchLocalIndiaPlaces } from '../../lib/indiaPlaces';
 
 export interface PlaceOption {
   name: string;
@@ -36,6 +37,12 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
   const [loading, setLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const quickPlacesRef = useRef<PlaceOption[]>(quickPlaces);
+  const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    quickPlacesRef.current = quickPlaces;
+  }, [quickPlaces]);
 
   useEffect(() => {
     setText(value);
@@ -54,46 +61,60 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
   useEffect(() => {
     if (!open) return;
     const q = text.trim();
+    const baseQuick = quickPlacesRef.current;
+
     if (q.length < 2) {
-      setResults(quickPlaces.slice(0, 8));
+      setResults(baseQuick.slice(0, 8));
       setLoading(false);
       return;
     }
 
-    const qLower = q.toLowerCase();
-    const localMatches = quickPlaces
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(qLower) ||
-          p.subtitle.toLowerCase().includes(qLower),
-      )
-      .slice(0, 6);
-
-    setResults(localMatches);
+    const localMatches = searchLocalIndiaPlaces(q, baseQuick);
+    setResults(localMatches.slice(0, 8));
     setLoading(true);
+    const reqId = ++requestSeqRef.current;
 
     const timer = window.setTimeout(async () => {
-      try {
-        const remote = await api.searchPlaces(q);
+      const mergePlaces = (lists: PlaceOption[][]): PlaceOption[] => {
         const seen = new Set<string>();
         const merged: PlaceOption[] = [];
-        for (const item of [...remote, ...localMatches]) {
-          const key = item.name.toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            merged.push(item);
+        for (const list of lists) {
+          for (const item of list) {
+            const key = `${item.name.toLowerCase()}|${item.lat.toFixed(2)},${item.lng.toFixed(2)}`;
+            const nameKey = item.name.toLowerCase();
+            if (!seen.has(key) && !seen.has(nameKey)) {
+              seen.add(key);
+              seen.add(nameKey);
+              merged.push(item);
+            }
           }
         }
-        setResults(merged.slice(0, 8));
+        return merged.slice(0, 10);
+      };
+
+      let backendHits: PlaceOption[] = [];
+      try {
+        backendHits = await api.searchPlaces(q);
       } catch {
-        setResults(localMatches);
-      } finally {
-        setLoading(false);
+        backendHits = [];
       }
-    }, 240);
+
+      if (reqId !== requestSeqRef.current) return;
+
+      let clientHits: PlaceOption[] = [];
+      if (backendHits.length + localMatches.length < 5) {
+        clientHits = await searchClientIndiaGeocoders(q);
+      }
+
+      if (reqId !== requestSeqRef.current) return;
+
+      const combined = mergePlaces([localMatches, backendHits, clientHits]);
+      setResults(combined);
+      setLoading(false);
+    }, 150);
 
     return () => window.clearTimeout(timer);
-  }, [text, open, quickPlaces]);
+  }, [text, open]);
 
   const handleSelect = (place: PlaceOption) => {
     setText(place.name);
@@ -113,9 +134,9 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((prev) => Math.max(0, prev - 1));
-    } else if (e.key === 'Enter' && open && activeIdx >= 0 && results[activeIdx]) {
+    } else if (e.key === 'Enter' && open && results.length > 0) {
       e.preventDefault();
-      handleSelect(results[activeIdx]);
+      handleSelect(activeIdx >= 0 && results[activeIdx] ? results[activeIdx] : results[0]);
     } else if (e.key === 'Escape') {
       setOpen(false);
     }
@@ -280,6 +301,11 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
               </button>
             );
           })}
+          {!loading && results.length === 0 && text.trim().length >= 2 && (
+            <div style={{ padding: '8px 10px', fontSize: '0.78rem', color: 'var(--color-ink-muted)' }}>
+              No matching places found — try a nearby city, town, or station
+            </div>
+          )}
           {loading && (
             <div style={{ padding: '6px 10px', fontSize: '0.76rem', color: 'var(--color-ink-muted)' }}>
               Searching India map...
