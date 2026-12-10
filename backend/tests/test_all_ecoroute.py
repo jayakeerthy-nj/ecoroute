@@ -239,3 +239,126 @@ def test_database_seed_idempotency(test_db):
 
     assert count_dest_1 == count_dest_2
     assert count_user_1 == count_user_2
+
+
+def test_seasonal_best_time_profiles_for_seeded_and_custom_places():
+    """Verify Kudremukh, Valley of Flowers, Kaas Plateau, and custom coords return valid 12-month calendars."""
+    from app.services.seasonal_service import SeasonalService
+
+    kudremukh = SeasonalService.get_best_time_to_visit(
+        name="Kudremukh Peak & Shola Grasslands",
+        slug="kudremukh-peak",
+        state="Karnataka",
+        region="Western Ghats (Chikkamagaluru)",
+        primary_category="Trekking",
+        latitude=13.2144,
+        longitude=75.2575,
+        current_month=12,
+    )
+    assert kudremukh["best_window"] == "Oct – Feb"
+    assert kudremukh["current_month_tier"] == "peak"
+    assert len(kudremukh["months"]) == 12
+    assert kudremukh["months"][11]["short_name"] == "Dec"
+    assert kudremukh["months"][11]["tier"] == "peak"
+
+    vof = SeasonalService.get_best_time_to_visit(
+        name="Valley of Flowers",
+        slug="valley-of-flowers",
+        latitude=30.728,
+        longitude=79.6053,
+        current_month=12,
+    )
+    assert vof["best_window"] == "Jul – Sep"
+    assert vof["current_month_tier"] == "off_peak"
+
+    kaas = SeasonalService.get_best_time_to_visit(
+        name="Kaas Plateau",
+        slug="kaas-plateau",
+        latitude=17.7214,
+        longitude=73.8183,
+        current_month=9,
+    )
+    assert kaas["best_window"] == "Aug – Oct"
+    assert kaas["current_month_tier"] == "peak"
+
+    custom = SeasonalService.get_best_time_to_visit(
+        name="Leh",
+        slug="",
+        state="Ladakh",
+        latitude=34.1526,
+        longitude=77.5771,
+        current_month=7,
+    )
+    assert custom["climate_zone"] == "Trans-Himalayan Cold Desert"
+    assert custom["current_month_tier"] == "peak"
+    assert len(custom["months"]) == 12
+
+
+def test_weather_endpoints_with_testclient(test_db):
+    """Verify /destinations/{id}/weather and /destinations/weather/by-coords return weather + best_time_to_visit."""
+    from fastapi.testclient import TestClient
+    from unittest.mock import AsyncMock, patch
+    from app.main import app
+    from app.db.session import get_db
+
+    def override_get_db():
+        try:
+            yield test_db
+        finally:
+            pass
+
+    app.dependency_overrides[get_db] = override_get_db
+    mock_weather = {
+        "provider": "Open-Meteo Live Forecast API",
+        "is_live_forecast": True,
+        "status_message": "Real-time forecast successfully retrieved.",
+        "timestamp": "2026-12-10T10:00:00Z",
+        "current": {
+            "temperature_celsius": 21.4,
+            "relative_humidity_pct": 58,
+            "precipitation_mm": 0.0,
+            "wind_speed_kmh": 11.0,
+            "weather_code": 1,
+            "weather_description": "Mainly clear to overcast",
+        },
+        "air_quality": {"pm2_5_ug_m3": 12.0, "aqi_index": 20, "aqi_category": "Good"},
+        "daily_forecast": [
+            {
+                "date": "2026-12-10",
+                "temp_max_c": 24.0,
+                "temp_min_c": 14.5,
+                "precipitation_mm": 0.0,
+                "weather_code": 1,
+                "weather_description": "Mainly clear to overcast",
+            }
+        ],
+        "suitability_advisory": "Optimal clear weather for trail activities and wildlife observation.",
+    }
+
+    try:
+        dest = test_db.query(Destination).filter(Destination.slug == "kudremukh-peak").first()
+        assert dest is not None
+        with patch(
+            "app.api.v1.endpoints.destinations.OpenMeteoProvider.get_forecast_and_air_quality",
+            new=AsyncMock(return_value=dict(mock_weather)),
+        ):
+            client = TestClient(app)
+            r1 = client.get(f"/api/v1/destinations/{dest.id}/weather")
+            assert r1.status_code == 200
+            d1 = r1.json()
+            assert d1["destination_name"] == dest.name
+            assert d1["current"]["temperature_celsius"] == 21.4
+            assert len(d1["daily_forecast"]) == 1
+            assert d1["best_time_to_visit"]["best_window"] == "Oct – Feb"
+            assert len(d1["best_time_to_visit"]["months"]) == 12
+
+            r2 = client.get(
+                "/api/v1/destinations/weather/by-coords",
+                params={"latitude": 15.49, "longitude": 73.82, "name": "Panaji", "state": "Goa"},
+            )
+            assert r2.status_code == 200
+            d2 = r2.json()
+            assert d2["destination_name"] == "Panaji"
+            assert d2["best_time_to_visit"]["climate_zone"] == "Tropical Coastal & Estuarine Zone"
+    finally:
+        app.dependency_overrides.clear()

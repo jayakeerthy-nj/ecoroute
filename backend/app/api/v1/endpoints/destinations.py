@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models import Destination
 from app.schemas import DestinationSummary, DestinationDetail
 from app.services.biodiversity_service import BiodiversityService
+from app.services.seasonal_service import SeasonalService
 from app.services.ai_copilot_service import INDIAN_ORIGIN_HUBS
 from app.providers.open_meteo import OpenMeteoProvider
 
@@ -291,6 +292,38 @@ async def search_places(
     return results[:12]
 
 
+@router.get("/weather/by-coords")
+async def get_weather_by_coords(
+    latitude: float = Query(..., ge=-90, le=90),
+    longitude: float = Query(..., ge=-180, le=180),
+    name: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    region: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
+):
+    """
+    Retrieves real-time weather forecasts, air quality, and best-time-to-visit
+    seasonal guidance for any coordinate pair (including custom geocoded places).
+    """
+    weather_report = await OpenMeteoProvider.get_forecast_and_air_quality(
+        latitude=latitude,
+        longitude=longitude
+    )
+    place_name = name or "Selected Destination"
+    weather_report["destination_name"] = place_name
+    weather_report["best_time_to_visit"] = SeasonalService.get_best_time_to_visit(
+        name=place_name,
+        slug="",
+        state=state or "",
+        region=region or "",
+        primary_category=category or "",
+        latitude=latitude,
+        longitude=longitude,
+        weather_report=weather_report,
+    )
+    return weather_report
+
+
 @router.get("/search", response_model=List[DestinationSummary])
 def search_destinations(
     q: str = Query(..., min_length=2),
@@ -354,7 +387,7 @@ def get_destination_environment(destination_id: int, db: Session = Depends(get_d
 @router.get("/{destination_id}/weather")
 async def get_destination_weather(destination_id: int, db: Session = Depends(get_db)):
     """
-    Retrieves real-time weather forecasts and air quality from Open-Meteo.
+    Retrieves real-time weather forecasts, air quality, and best-time-to-visit guidance.
     """
     dest = db.query(Destination).filter(Destination.id == destination_id).first()
     if not dest:
@@ -365,4 +398,14 @@ async def get_destination_weather(destination_id: int, db: Session = Depends(get
         longitude=dest.longitude
     )
     weather_report["destination_name"] = dest.name
+    weather_report["best_time_to_visit"] = SeasonalService.get_best_time_to_visit(
+        name=dest.name,
+        slug=dest.slug,
+        state=dest.state,
+        region=dest.region,
+        primary_category=dest.primary_category,
+        latitude=dest.latitude,
+        longitude=dest.longitude,
+        weather_report=weather_report,
+    )
     return weather_report

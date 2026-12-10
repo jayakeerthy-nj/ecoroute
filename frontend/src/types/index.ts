@@ -239,3 +239,68 @@ export interface SavedTrip {
   created_at: string;
   updated_at: string;
 }
+
+export interface DailyWeatherPoint {
+  date: string;
+  temp_max_c: number | null;
+  temp_min_c: number | null;
+  precipitation_mm: number;
+  weather_code?: number;
+  weather_description: string;
+}
+
+export type SeasonTier = 'peak' | 'shoulder' | 'off_peak';
+
+export interface MonthSeasonEntry {
+  month: number;
+  short_name: string;
+  tier: SeasonTier;
+  temp_range_c: string;
+  rainfall_level: string;
+}
+
+export interface BestTimeToVisitInfo {
+  best_window: string;
+  peak_months: number[];
+  shoulder_months: number[];
+  avoid_months: number[];
+  climate_zone: string;
+  seasonal_summary: string;
+  crowd_and_permit_note: string;
+  packing_tip: string;
+  current_month: number;
+  current_month_name: string;
+  current_month_tier: SeasonTier;
+  current_verdict: string;
+  current_verdict_detail: string;
+  months: MonthSeasonEntry[];
+}
+
+export interface DestinationWeatherResponse {
+  provider: string;
+  is_live_forecast: boolean;
+  status_message: string;
+  timestamp: string;
+  destination_name?: string;
+  current: {
+    temperature_celsius: number | null;
+    relative_humidity_pct: number;
+    precipitation_mm: number;
+    wind_speed_kmh: number;
+    weather_code?: number;
+    weather_description: string;
+    units?: {
+      temperature?: string;
+      precipitation?: string;
+      wind?: string;
+    };
+  };
+  air_quality?: {
+    pm2_5_ug_m3?: number;
+    aqi_index?: number;
+    aqi_category: string;
+  };
+  daily_forecast?: DailyWeatherPoint[];
+  suitability_advisory?: string;
+  best_time_to_visit?: BestTimeToVisitInfo;
+}

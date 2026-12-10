@@ -1,7 +1,7 @@
 import type {
   DestinationSummary, DestinationDetail, DestinationContextPanel,
   RecommendationResponse, ItineraryTwinComparison, ItineraryLegEstimate,
-  LocalBusiness, ImpactAction, SavedTrip
+  LocalBusiness, ImpactAction, SavedTrip, DestinationWeatherResponse
 } from '../types';
 
 function normalizeApiBase(raw: string): string {
@@ -73,9 +73,29 @@ export const api = {
     return handleResponse<DestinationContextPanel>(res);
   },
 
-  async getDestinationWeather(id: number): Promise<any> {
+  async getDestinationWeather(id: number): Promise<DestinationWeatherResponse> {
     const res = await fetch(`${API_BASE}/destinations/${id}/weather`);
-    return handleResponse<any>(res);
+    return handleResponse<DestinationWeatherResponse>(res);
+  },
+
+  async getWeatherByCoords(params: {
+    latitude: number;
+    longitude: number;
+    name?: string;
+    category?: string;
+    region?: string;
+    state?: string;
+  }): Promise<DestinationWeatherResponse> {
+    const qs = new URLSearchParams({
+      latitude: String(params.latitude),
+      longitude: String(params.longitude),
+    });
+    if (params.name) qs.set('name', params.name);
+    if (params.category) qs.set('category', params.category);
+    if (params.region) qs.set('region', params.region);
+    if (params.state) qs.set('state', params.state);
+    const res = await fetch(`${API_BASE}/destinations/weather/by-coords?${qs.toString()}`);
+    return handleResponse<DestinationWeatherResponse>(res);
   },
 
   async getRecommendations(prefs: {

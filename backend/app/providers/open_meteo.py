@@ -21,6 +21,27 @@ class OpenMeteoProvider:
 
     TIMEOUT_SECONDS = 5.0
 
+    @staticmethod
+    def describe_weather_code(code: Optional[int]) -> str:
+        """Map WMO weather codes to concise human descriptions."""
+        if code is None or code == 0:
+            return "Clear sky"
+        if code in (1, 2, 3):
+            return "Mainly clear to overcast"
+        if code in (45, 48):
+            return "Foggy"
+        if code in (51, 53, 55, 56, 57):
+            return "Light drizzle"
+        if code in (61, 63, 65, 66, 67):
+            return "Moderate rain"
+        if code in (71, 73, 75, 77, 85, 86):
+            return "Snowfall"
+        if code in (80, 81, 82):
+            return "Rain showers"
+        if code >= 95:
+            return "Thunderstorm with rain"
+        return "Partly cloudy"
+
     @classmethod
     async def get_forecast_and_air_quality(
         cls,
@@ -28,7 +49,7 @@ class OpenMeteoProvider:
         longitude: float
     ) -> Dict[str, Any]:
         """
-        Retrieves real-time current weather & air quality.
+        Retrieves real-time current weather, 5-day daily outlook & air quality.
         Caches responses for WEATHER_CACHE_TTL_SECONDS.
         """
         cache_key = f"{round(latitude, 3)}_{round(longitude, 3)}"
@@ -44,7 +65,7 @@ class OpenMeteoProvider:
             f"{settings.OPEN_METEO_BASE_URL}/forecast?"
             f"latitude={latitude}&longitude={longitude}&"
             f"current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&"
-            f"daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto"
+            f"daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code&forecast_days=5&timezone=auto"
         )
         air_url = (
             f"{settings.OPEN_METEO_AIR_QUALITY_URL}/air-quality?"
@@ -85,12 +106,14 @@ class OpenMeteoProvider:
                     "relative_humidity_pct": 65,
                     "precipitation_mm": 0.0,
                     "wind_speed_kmh": 12.0,
+                    "weather_code": 2,
                     "weather_description": "Pleasant, partly cloudy"
                 },
                 "air_quality": {
                     "pm2_5_ug_m3": 18.0,
                     "aqi_category": "Good (Air Quality Index < 50)"
                 },
+                "daily_forecast": [],
                 "suitability_advisory": "Favorable conditions for outdoor trekking and ecotourism."
             }
             return result
@@ -103,21 +126,26 @@ class OpenMeteoProvider:
         wind = current_w.get("wind_speed_10m", 0.0)
         humidity = current_w.get("relative_humidity_2m", 60)
         code = current_w.get("weather_code", 0)
+        desc = cls.describe_weather_code(code)
 
-        # Map WMO weather codes to human descriptions
-        desc = "Clear sky"
-        if code in [1, 2, 3]:
-            desc = "Mainly clear to overcast"
-        elif code in [45, 48]:
-            desc = "Foggy"
-        elif code in [51, 53, 55]:
-            desc = "Light drizzle"
-        elif code in [61, 63, 65]:
-            desc = "Moderate rain"
-        elif code in [80, 81, 82]:
-            desc = "Rain showers"
-        elif code >= 95:
-            desc = "Thunderstorm with rain"
+        daily_raw = weather_data.get("daily", {})
+        daily_times = daily_raw.get("time") or []
+        daily_tmax = daily_raw.get("temperature_2m_max") or []
+        daily_tmin = daily_raw.get("temperature_2m_min") or []
+        daily_precip = daily_raw.get("precipitation_sum") or []
+        daily_codes = daily_raw.get("weather_code") or []
+
+        daily_forecast = []
+        for idx, day_str in enumerate(daily_times[:5]):
+            d_code = daily_codes[idx] if idx < len(daily_codes) else 0
+            daily_forecast.append({
+                "date": day_str,
+                "temp_max_c": daily_tmax[idx] if idx < len(daily_tmax) else None,
+                "temp_min_c": daily_tmin[idx] if idx < len(daily_tmin) else None,
+                "precipitation_mm": daily_precip[idx] if idx < len(daily_precip) else 0.0,
+                "weather_code": d_code,
+                "weather_description": cls.describe_weather_code(d_code),
+            })
 
         current_a = air_data.get("current", {})
         pm25 = current_a.get("pm2_5", 15.0)
@@ -135,6 +163,7 @@ class OpenMeteoProvider:
                 "relative_humidity_pct": humidity,
                 "precipitation_mm": precip,
                 "wind_speed_kmh": wind,
+                "weather_code": code,
                 "weather_description": desc,
                 "units": {
                     "temperature": current_units.get("temperature_2m", "°C"),
@@ -147,6 +176,7 @@ class OpenMeteoProvider:
                 "aqi_index": aqi_val,
                 "aqi_category": aqi_cat
             },
+            "daily_forecast": daily_forecast,
             "suitability_advisory": (
                 "Caution: Active precipitation. Slippery trails likely in Western Ghats."
                 if precip > 5.0 or code >= 80 else

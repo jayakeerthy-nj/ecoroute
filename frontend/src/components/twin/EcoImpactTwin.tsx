@@ -3,6 +3,7 @@ import type { DestinationSummary, ItineraryTwinComparison } from '../../types';
 import { api } from '../../lib/api';
 import { Bookmark, CheckCircle2, ChevronDown, ChevronUp, Train, Car, Plane, Zap, IndianRupee, Leaf, Check, ArrowLeftRight, MapPin } from 'lucide-react';
 import { DestinationMap } from '../destinations/DestinationMap';
+import { BestTimeWeatherSection } from './BestTimeWeatherSection';
 import { computeMultiRoutes, formatTransitDuration } from '../../lib/routeComparison';
 import { PlaceSearchInput, type PlaceOption } from '../ui/place-search-input';
 
@@ -629,6 +630,9 @@ export const EcoImpactTwin: React.FC<Props> = ({
               </div>
             </div>
           )}
+
+          {/* 2.5 Best Time to Visit & Live Weather */}
+          {currentDest && <BestTimeWeatherSection destination={currentDest} />}
 
           {/* 3. Before/After Baseline vs Twin Simulation Cards */}
           {loading ? (
